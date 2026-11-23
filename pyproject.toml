@@ -22,7 +22,9 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/clutcher/sd-metrics-lib"
-"Bug Tracker" = "https://github.com/clutcher/sd-metrics-lib/issues"
+Source = "https://github.com/clutcher/sd-metrics-lib"
+Issues = "https://github.com/clutcher/sd-metrics-lib/issues"
+Author = "https://clutcher.dev"
 
 [project.optional-dependencies]
 jira = [
