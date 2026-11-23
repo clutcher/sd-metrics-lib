@@ -367,6 +367,10 @@ wl = FunctionWorklogExtractor(my_worklog)
 
 - Do not embed tokens in code; prefer environment variables or secret managers.
 
+## Author
+
+Maintained by [Igor Zarvanskyi](https://clutcher.dev), author of [Laminar Software Design](https://clutcher.dev/book/laminar-software-design/).
+
 ## Version history
 
 ### 7.1.0
