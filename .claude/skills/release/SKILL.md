@@ -89,3 +89,7 @@ After the upload, check that `https://pypi.org/pypi/sd-metrics-lib/$ARGUMENTS/js
 ## 8. GitHub release
 
 Follow `.claude/skills/github-release/SKILL.md` with version `$ARGUMENTS`.
+
+## 9. Clean up build output
+
+Only after step 7 confirmed the version on PyPI, because then every older built file is also on PyPI and nothing is lost. List what will go, then delete only these build outputs, all git-ignored: every `*.whl` and `*.tar.gz` in `dist/` and every folder of another version in `dist/`, the `build/` folder, and `sd_metrics_lib.egg-info/`. Keep `dist/$ARGUMENTS/` and `.venv/`, which the next release reuses. Leave anything else in `dist/` in place and name it to the user.
