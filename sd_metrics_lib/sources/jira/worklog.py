@@ -153,8 +153,11 @@ class JiraStatusChangeWorklogExtractor(AbstractStatusChangeWorklogExtractor):
 
 class JiraResolutionTimeTaskTotalSpentTimeExtractor(TaskTotalSpentTimeExtractor):
 
-    def __init__(self, time_format='%Y-%m-%dT%H:%M:%S.%f%z') -> None:
+    def __init__(self,
+                 time_format: str = '%Y-%m-%dT%H:%M:%S.%f%z',
+                 worktime_extractor: WorkTimeExtractor = SIMPLE_WORKTIME_EXTRACTOR) -> None:
         self.time_format = time_format
+        self.worktime_extractor = worktime_extractor
 
     def get_total_spent_time(self, task) -> Duration:
         resolution_date_str = task['fields']['resolutiondate']
@@ -163,5 +166,9 @@ class JiraResolutionTimeTaskTotalSpentTimeExtractor(TaskTotalSpentTimeExtractor)
 
         resolution_date = datetime.strptime(resolution_date_str, self.time_format)
         creation_date = datetime.strptime(task['fields']['created'], self.time_format)
-        return Duration.datetime_difference(creation_date, resolution_date, TimeUnit.SECOND)
+        business_time = self.worktime_extractor.extract_time_from_period(creation_date, resolution_date)
+        if business_time is None:
+            return Duration.zero()
+
+        return business_time
 

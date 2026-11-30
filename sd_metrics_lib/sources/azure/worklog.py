@@ -3,7 +3,7 @@ from typing import Optional
 
 from sd_metrics_lib.sources.abstract_worklog import AbstractStatusChangeWorklogExtractor
 from sd_metrics_lib.sources.worklog import TaskTotalSpentTimeExtractor
-from sd_metrics_lib.utils.time import Duration, TimeUnit
+from sd_metrics_lib.utils.time import Duration
 from sd_metrics_lib.utils.worktime import WorkTimeExtractor, SIMPLE_WORKTIME_EXTRACTOR
 
 
@@ -112,8 +112,11 @@ class AzureStatusChangeWorklogExtractor(AbstractStatusChangeWorklogExtractor):
 
 class AzureTaskTotalSpentTimeExtractor(TaskTotalSpentTimeExtractor):
 
-    def __init__(self, time_format='%Y-%m-%dT%H:%M:%S.%f%z') -> None:
+    def __init__(self,
+                 time_format: str = '%Y-%m-%dT%H:%M:%S.%f%z',
+                 worktime_extractor: WorkTimeExtractor = SIMPLE_WORKTIME_EXTRACTOR) -> None:
         self.time_format = time_format
+        self.worktime_extractor = worktime_extractor
 
     def get_total_spent_time(self, task) -> Duration:
         resolution_date_str = task.fields['Microsoft.VSTS.Common.ClosedDate']
@@ -122,7 +125,11 @@ class AzureTaskTotalSpentTimeExtractor(TaskTotalSpentTimeExtractor):
 
         resolution_date = self._convert_to_time(resolution_date_str)
         creation_date = self._convert_to_time(task.fields['System.CreatedDate'])
-        return Duration.datetime_difference(creation_date, resolution_date, TimeUnit.SECOND)
+        business_time = self.worktime_extractor.extract_time_from_period(creation_date, resolution_date)
+        if business_time is None:
+            return Duration.zero()
+
+        return business_time
 
     def _convert_to_time(self, date_string: str) -> datetime:
         try:

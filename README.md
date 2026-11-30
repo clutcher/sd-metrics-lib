@@ -56,7 +56,7 @@ This library separates metric calculation from data sourcing. Calculators operat
 - Module: `sd_metrics_lib.sources.jira.worklog`
     - `JiraWorklogExtractor`: Aggregates time from native Jira worklogs (optionally includes subtasks); optional user filter.
     - `JiraStatusChangeWorklogExtractor`: Derives time from changelog (status/assignee changes); supports username vs `accountId` and status names vs codes; uses a `WorkTimeExtractor`.
-    - `JiraResolutionTimeTaskTotalSpentTimeExtractor`: Total time from `created` to `resolutiondate`.
+    - `JiraResolutionTimeTaskTotalSpentTimeExtractor`: Business time from `created` to `resolutiondate`, measured by a `WorkTimeExtractor` (default `SIMPLE_WORKTIME_EXTRACTOR`, weekends excluded); zero when the task is unresolved or has no business time, such as one resolved within 15 minutes or on a weekend, so team velocity leaves it out.
 
 #### Azure DevOps
 
@@ -68,7 +68,7 @@ This library separates metric calculation from data sourcing. Calculators operat
     - `AzureStoryPointExtractor`: Reads story points from a field (default `Microsoft.VSTS.Scheduling.StoryPoints`); robust parsing with default.
 - Module: `sd_metrics_lib.sources.azure.worklog`
     - `AzureStatusChangeWorklogExtractor`: Derives per-user time from work item updates (assignment/state changes); supports status filters; uses `WorkTimeExtractor`.
-    - `AzureTaskTotalSpentTimeExtractor`: Total time from `System.CreatedDate` to `Microsoft.VSTS.Common.ClosedDate`.
+    - `AzureTaskTotalSpentTimeExtractor`: Business time from `System.CreatedDate` to `Microsoft.VSTS.Common.ClosedDate`, measured by a `WorkTimeExtractor` (default `SIMPLE_WORKTIME_EXTRACTOR`, weekends excluded); zero when the work item is not closed or has no business time, such as one closed within 15 minutes or on a weekend, so team velocity leaves it out.
 
 ### Utilities
 
@@ -85,7 +85,7 @@ This library separates metric calculation from data sourcing. Calculators operat
 - Module: `sd_metrics_lib.utils.worktime`
     - `WorkTimeExtractor` (abstract)
     - `SimpleWorkTimeExtractor`: Computes working Duration between two datetimes with business-day heuristics.
-    - `SIMPLE_WORKTIME_EXTRACTOR`: Shared `SimpleWorkTimeExtractor` instance, the default of the status-change worklog extractors.
+    - `SIMPLE_WORKTIME_EXTRACTOR`: Shared `SimpleWorkTimeExtractor` instance, the default of the status-change worklog extractors and the resolution-time extractors.
     - `BoundarySimpleWorkTimeExtractor`: Like `SimpleWorkTimeExtractor` but clamps to [start, end] boundaries.
 - Module: `sd_metrics_lib.utils.cache`
     - `CacheProtocol` (Protocol), `DictProtocol` (Protocol)
@@ -291,11 +291,11 @@ Steps 2 to 5 run in `calculate()` with its TimePolicy, so a worklog of `Duration
     - JiraStatusChangeWorklogExtractor: derives work time from changelog; supports names vs accountId; status names vs codes.
     - JiraCustomFieldStoryPointExtractor: numeric custom field by name.
     - JiraTShirtStoryPointExtractor: T-shirt sizes -> numeric mapping.
-    - JiraResolutionTimeTaskTotalSpentTimeExtractor: duration from created to resolutiondate.
+    - JiraResolutionTimeTaskTotalSpentTimeExtractor: business time from created to resolutiondate.
 - Azure DevOps
     - AzureTaskProvider: WIQL, stable pagination of get_work_items; custom expand fields (updates, child tasks); optional ThreadPoolExecutor.
     - AzureStatusChangeWorklogExtractor: derives time from updates; supports author/assignee resolution; user-filter; status filters.
-    - AzureTaskTotalSpentTimeExtractor: creation -> closed duration.
+    - AzureTaskTotalSpentTimeExtractor: business time from creation to closed.
     - AzureStoryPointExtractor: reads story points from a configurable field.
 
 ## Recipes
