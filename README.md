@@ -19,7 +19,7 @@ This library separates metric calculation from data sourcing. Calculators operat
     - `UserVelocityCalculator`: Per-user velocity (story points per time unit). Requires `TaskProvider`, `StoryPointExtractor`, `WorklogExtractor`.
     - `GeneralizedTeamVelocityCalculator`: Team velocity (total story points per time unit). Requires `TaskProvider`, `StoryPointExtractor`, `TaskTotalSpentTimeExtractor`.
 - Module: `sd_metrics_lib.calculators.story_points`
-    - `ProportionalStoryPointCalculator`: `calculate(story_points, developer_time, total_time)` returns the developer's share of story points in proportion to their share of the total time, or `None` when any input is missing or the total time is zero.
+    - `ProportionalStoryPointCalculator`: `calculate(story_points, developer_time, total_time, time_policy=TimePolicy.BUSINESS_HOURS)` returns the developer's share of story points in proportion to their share of the total time, comparing both times under `time_policy`, or `None` when any input is missing or the total time is zero.
 
 ### Sources (data providers)
 
@@ -162,7 +162,7 @@ sp = ConstantStoryPointExtractor(1)
 wl = FunctionWorklogExtractor(lambda t: {"user1": Duration.of(1, TimeUnit.DAY)})
 
 calc = UserVelocityCalculator(provider, sp, wl)
-print(calc.calculate(TimeUnit.DAY))  # {"user1": 0.333...}: 2 points over 2 calendar days, which are 6 business days of 8 hours
+print(calc.calculate(TimeUnit.DAY))  # {"user1": 1.0}: 2 points over 2 business days
 ```
 
 ### Concepts
@@ -274,12 +274,14 @@ print(velocity)
 
 For each task with positive story points:
 
-1) Extract per-user working time via WorklogExtractor.
-2) Compute total task time across users; skip if zero.
+1) Extract per-user working time via WorklogExtractor, once per calculator, keep it in the units the extractor returned, and skip the task if all of it is zero.
+2) Compute total task time across users.
 3) Split the task’s story points among users proportionally to each user’s share of time.
 4) Sum per-user story points and per-user time across tasks.
 5) Convert total time to the requested TimeUnit/TimePolicy.
 6) Return story_points / time_in_unit per user (omit zero velocities).
+
+Steps 2 to 5 run in `calculate()` with its TimePolicy, so a worklog of `Duration.of(1, TimeUnit.DAY)` means 1 business day under `BUSINESS_HOURS` and 1 calendar day under `ALL_HOURS`. The built-in extractors already return business time in seconds, so use them with the default `BUSINESS_HOURS` policy.
 
 ## Provider capability matrix (summary)
 

@@ -18,6 +18,18 @@ class ProportionalStoryPointCalculatorTestCase(unittest.TestCase):
         # Then
         self.assertEqual(5.0, result)
 
+    def test_should_calculate_proportional_story_points_when_times_are_in_different_units(self) -> None:
+        # given
+        story_points = 10.0
+        half_business_day_in_hours = Duration.of(4, TimeUnit.HOUR)
+        one_business_day = Duration.of(1, TimeUnit.DAY)
+
+        # when
+        result = ProportionalStoryPointCalculator.calculate(story_points, half_business_day_in_hours, one_business_day)
+
+        # then
+        self.assertEqual(5.0, result)
+
     def test_shouldCalculateProportionalStoryPointsWhenDeveloperWorkedAllTime(self):
         # Given
         story_points = 8.0

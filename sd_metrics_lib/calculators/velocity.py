@@ -1,7 +1,9 @@
 from abc import ABC, abstractmethod
-from typing import Dict
+from dataclasses import dataclass
+from typing import Dict, List
 
 from sd_metrics_lib.calculators.metrics import MetricCalculator
+from sd_metrics_lib.calculators.story_points import ProportionalStoryPointCalculator
 from sd_metrics_lib.utils.time import TimeUnit, Duration, TimePolicy
 from sd_metrics_lib.sources.story_points import StoryPointExtractor
 from sd_metrics_lib.sources.tasks import TaskProvider
@@ -40,6 +42,18 @@ class AbstractMetricCalculator(MetricCalculator, ABC):
         pass
 
 
+@dataclass(frozen=True)
+class ResolvedTaskWorklog:
+    story_points: float
+    work_times_by_user_map: Dict[str, Duration]
+
+
+@dataclass(frozen=True)
+class ResolvedTaskSpentTime:
+    story_points: float
+    spent_time: Duration
+
+
 class UserVelocityCalculator(AbstractMetricCalculator):
 
     def __init__(self, task_provider: TaskProvider,
@@ -50,27 +64,26 @@ class UserVelocityCalculator(AbstractMetricCalculator):
         self.story_point_extractor = story_point_extractor
         self.worklog_extractor = worklog_extractor
 
+        self.resolved_task_worklogs: List[ResolvedTaskWorklog] = []
         self.velocity_per_user = {}
         self.resolved_story_points_per_user = {}
         self.spent_time_per_user: Dict[str, Duration] = {}
 
     def _calculate_metric(self, time_unit: TimeUnit, time_policy: TimePolicy):
-        for user in self.resolved_story_points_per_user:
-            spent_duration = self.spent_time_per_user.get(user)
-            if spent_duration and not spent_duration.is_zero():
-                spent_time_in_unit = spent_duration.convert(time_unit, time_policy).time_delta
-                developer_velocity = self.resolved_story_points_per_user[user] / spent_time_in_unit
-                if developer_velocity != 0:
-                    self.velocity_per_user[user] = developer_velocity
+        self.resolved_story_points_per_user = self._sum_story_points_by_user(self.resolved_task_worklogs, time_policy)
+        self.spent_time_per_user = self._sum_spent_time_by_user(self.resolved_task_worklogs, time_policy)
+        self.velocity_per_user = self._divide_story_points_by_spent_time(
+            self.resolved_story_points_per_user, self.spent_time_per_user, time_unit, time_policy)
 
     def _extract_data_from_tasks(self):
         tasks = self.task_provider.get_tasks()
         for task in tasks:
             task_story_points = self.story_point_extractor.get_story_points(task)
             if task_story_points is not None and task_story_points > 0:
-                time_user_worked_on_task = self.worklog_extractor.get_work_time_per_user(task)
-
-                self._sum_story_points_and_worklog(task_story_points, time_user_worked_on_task)
+                work_times_by_user_map = self.worklog_extractor.get_work_time_per_user(task)
+                total_work_time = Duration.sum(work_times_by_user_map.values())
+                if total_work_time:
+                    self.resolved_task_worklogs.append(ResolvedTaskWorklog(task_story_points, work_times_by_user_map))
 
     def get_metric(self):
         return self.velocity_per_user
@@ -81,21 +94,47 @@ class UserVelocityCalculator(AbstractMetricCalculator):
     def get_spent_time(self):
         return self.spent_time_per_user
 
-    def _sum_story_points_and_worklog(self, task_story_points, time_user_worked_on_task: Dict[str, Duration]):
-        total_spent_time_on_task = Duration.sum(list(time_user_worked_on_task.values()), unit=TimeUnit.SECOND)
-        if total_spent_time_on_task.is_zero():
-            return
+    @staticmethod
+    def _sum_story_points_by_user(resolved_task_worklogs: List[ResolvedTaskWorklog],
+                                  time_policy: TimePolicy) -> Dict[str, float]:
+        story_points_by_user_map: Dict[str, float] = {}
+        for task_worklog in resolved_task_worklogs:
+            total_spent_time_on_task = Duration.sum(task_worklog.work_times_by_user_map.values(), time_policy)
+            for user, user_spent_time_on_task in task_worklog.work_times_by_user_map.items():
+                user_story_points = ProportionalStoryPointCalculator.calculate(
+                    task_worklog.story_points, user_spent_time_on_task, total_spent_time_on_task, time_policy)
+                story_points_by_user_map[user] = story_points_by_user_map.get(user, 0.0) + user_story_points
 
-        for user in time_user_worked_on_task.keys():
-            if user not in self.resolved_story_points_per_user:
-                self.resolved_story_points_per_user[user] = 0.0
-            if user not in self.spent_time_per_user:
-                self.spent_time_per_user[user] = Duration.zero()
+        return story_points_by_user_map
 
-        for user, user_spent_time_on_task in time_user_worked_on_task.items():
-            story_point_ratio = user_spent_time_on_task.convert(TimeUnit.SECOND).time_delta / total_spent_time_on_task.time_delta
-            self.resolved_story_points_per_user[user] += task_story_points * story_point_ratio
-            self.spent_time_per_user[user] = self.spent_time_per_user[user].add(user_spent_time_on_task, unit=TimeUnit.SECOND)
+    @staticmethod
+    def _sum_spent_time_by_user(resolved_task_worklogs: List[ResolvedTaskWorklog],
+                                time_policy: TimePolicy) -> Dict[str, Duration]:
+        spent_time_by_user_map: Dict[str, Duration] = {}
+        for task_worklog in resolved_task_worklogs:
+            for user, user_spent_time_on_task in task_worklog.work_times_by_user_map.items():
+                user_spent_time_so_far = spent_time_by_user_map.get(user, Duration.zero())
+                spent_time_by_user_map[user] = user_spent_time_so_far.add(user_spent_time_on_task, time_policy, TimeUnit.SECOND)
+
+        return spent_time_by_user_map
+
+    @staticmethod
+    def _divide_story_points_by_spent_time(story_points_by_user_map: Dict[str, float],
+                                           spent_time_by_user_map: Dict[str, Duration],
+                                           time_unit: TimeUnit,
+                                           time_policy: TimePolicy) -> Dict[str, float]:
+        velocity_by_user_map: Dict[str, float] = {}
+        for user, story_points in story_points_by_user_map.items():
+            spent_time_in_unit = spent_time_by_user_map[user].convert(time_unit, time_policy).time_delta
+            if spent_time_in_unit == 0:
+                continue
+
+            if story_points == 0:
+                continue
+
+            velocity_by_user_map[user] = story_points / spent_time_in_unit
+
+        return velocity_by_user_map
 
 
 class GeneralizedTeamVelocityCalculator(AbstractMetricCalculator):
@@ -105,6 +144,7 @@ class GeneralizedTeamVelocityCalculator(AbstractMetricCalculator):
                  time_extractor: TaskTotalSpentTimeExtractor) -> None:
         super().__init__()
         self.total_resolved_story_points = 0.0
+        self.resolved_task_spent_times: List[ResolvedTaskSpentTime] = []
         self.total_spent_time: Duration = Duration.zero()
         self.velocity = None
 
@@ -113,6 +153,10 @@ class GeneralizedTeamVelocityCalculator(AbstractMetricCalculator):
         self.time_extractor = time_extractor
 
     def _calculate_metric(self, time_unit: TimeUnit, time_policy: TimePolicy):
+        resolved_story_points = [task.story_points for task in self.resolved_task_spent_times]
+        spent_times = [task.spent_time for task in self.resolved_task_spent_times]
+        self.total_resolved_story_points = sum(resolved_story_points)
+        self.total_spent_time = Duration.sum(spent_times, time_policy, TimeUnit.SECOND)
         spent_time = self.total_spent_time.convert(time_unit, time_policy).time_delta
         story_points = self.total_resolved_story_points
 
@@ -127,8 +171,8 @@ class GeneralizedTeamVelocityCalculator(AbstractMetricCalculator):
             task_story_points = self.story_point_extractor.get_story_points(task)
             if task_story_points is not None and task_story_points > 0:
                 time_spent_on_task = self.time_extractor.get_total_spent_time(task)
-
-                self._sum_story_points_and_worklog(task_story_points, time_spent_on_task)
+                if time_spent_on_task:
+                    self.resolved_task_spent_times.append(ResolvedTaskSpentTime(task_story_points, time_spent_on_task))
 
     def get_metric(self):
         return self.velocity
@@ -138,10 +182,3 @@ class GeneralizedTeamVelocityCalculator(AbstractMetricCalculator):
 
     def get_spent_time(self):
         return self.total_spent_time
-
-    def _sum_story_points_and_worklog(self, task_story_points: float, task_total_spent_time: Duration):
-        if not task_total_spent_time or task_total_spent_time.is_zero():
-            return
-
-        self.total_resolved_story_points += task_story_points
-        self.total_spent_time = self.total_spent_time.add(task_total_spent_time, unit=TimeUnit.SECOND)
