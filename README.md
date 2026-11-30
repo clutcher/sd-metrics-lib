@@ -360,7 +360,7 @@ wl = FunctionWorklogExtractor(my_worklog)
 
 ## Supported environments
 
-- Python: 3.9+
+- Python: 3.10+
 - Optional extras: [jira], [azure]
 
 ## Security
