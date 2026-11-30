@@ -73,7 +73,7 @@ The tag is lightweight and named by the bare version, like every earlier tag.
 Show the user the 2 files in `dist/$ARGUMENTS/` and ask for an explicit yes, then run:
 
 ```bash
-.venv/bin/twine upload --non-interactive dist/$ARGUMENTS/*
+.venv/bin/twine upload --non-interactive --disable-progress-bar dist/$ARGUMENTS/*
 ```
 
 The token comes only from `~/.pypirc` in the user's home folder, outside the repository, so it can never be committed. Never type, ask for, read or echo the token. When `~/.pypirc` is missing, ask the user to create it in their own editor with this content and `chmod 600 ~/.pypirc`, then continue:
