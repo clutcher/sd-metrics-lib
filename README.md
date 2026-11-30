@@ -18,6 +18,8 @@ This library separates metric calculation from data sourcing. Calculators operat
     - `AbstractMetricCalculator` (abstract): Adds lazy extraction and shared `calculate()` workflow.
     - `UserVelocityCalculator`: Per-user velocity (story points per time unit). Requires `TaskProvider`, `StoryPointExtractor`, `WorklogExtractor`.
     - `GeneralizedTeamVelocityCalculator`: Team velocity (total story points per time unit). Requires `TaskProvider`, `StoryPointExtractor`, `TaskTotalSpentTimeExtractor`.
+- Module: `sd_metrics_lib.calculators.story_points`
+    - `ProportionalStoryPointCalculator`: `calculate(story_points, developer_time, total_time)` returns the developer's share of story points in proportion to their share of the total time, or `None` when any input is missing or the total time is zero.
 
 ### Sources (data providers)
 
@@ -45,7 +47,7 @@ This library separates metric calculation from data sourcing. Calculators operat
 #### Jira
 
 - Module: `sd_metrics_lib.sources.jira.tasks`
-    - `JiraTaskProvider`: Fetch tasks by `JQL` via `atlassian-python-api`; supports paging and optional `ThreadPoolExecutor`.
+    - `JiraTaskProvider`: Fetch tasks by `JQL` via `atlassian-python-api`; supports paging.
 - Module: `sd_metrics_lib.sources.jira.query`
     - `JiraSearchQueryBuilder`: Builder for `JQL` (project, status, date range, type, team, custom raw filters, order by)
 - Module: `sd_metrics_lib.sources.jira.story_points`
@@ -98,6 +100,7 @@ Use the physical modules directly (no export shims):
 
 - Calculators:
     - `from sd_metrics_lib.calculators.velocity import UserVelocityCalculator, GeneralizedTeamVelocityCalculator`
+    - `from sd_metrics_lib.calculators.story_points import ProportionalStoryPointCalculator`
 - Common utilities:
     - `from sd_metrics_lib.utils.enums import HealthStatus, SeniorityLevel`
     - `from sd_metrics_lib.utils.storypoints import TShirtMapping`
@@ -158,7 +161,7 @@ sp = ConstantStoryPointExtractor(1)
 wl = FunctionWorklogExtractor(lambda t: {"user1": Duration.of(1, TimeUnit.DAY)})
 
 calc = UserVelocityCalculator(provider, sp, wl)
-print(calc.calculate(TimeUnit.DAY))  # {"user1": ~2.0 / day}
+print(calc.calculate(TimeUnit.DAY))  # {"user1": 0.333...}: 2 points over 2 calendar days, which are 6 business days of 8 hours
 ```
 
 ### Concepts
@@ -278,7 +281,7 @@ For each task with positive story points:
 ## Provider capability matrix (summary)
 
 - Jira
-    - JiraTaskProvider: JQL, paging, optional ThreadPoolExecutor, can fetch all fields for subtasks.
+    - JiraTaskProvider: JQL, paging, can fetch all fields for subtasks.
     - JiraWorklogExtractor: native worklogs; filter by users; can include subtasks.
     - JiraStatusChangeWorklogExtractor: derives work time from changelog; supports names vs accountId; status names vs codes.
     - JiraCustomFieldStoryPointExtractor: numeric custom field by name.
