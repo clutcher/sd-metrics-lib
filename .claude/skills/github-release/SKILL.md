@@ -1,7 +1,6 @@
 ---
 name: github-release
-description: Create the GitHub release of a pushed version tag of sd-metrics-lib through the GitHub website in Chrome, with the notes of that version from README.md.
-disable-model-invocation: true
+description: Create the GitHub release of a pushed version tag of sd-metrics-lib through the GitHub website in Chrome, with the notes of that version from README.md. Use when the user asks for the GitHub release of a version, or from the release skill.
 argument-hint: VERSION
 ---
 

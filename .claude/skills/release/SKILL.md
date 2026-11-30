@@ -1,7 +1,6 @@
 ---
 name: release
-description: Release a new version of sd-metrics-lib: release commit, tests, build, twine check, push with tag, PyPI upload and GitHub release.
-disable-model-invocation: true
+description: Release a new version of sd-metrics-lib with its release commit, tests, build, twine check, push with tag, PyPI upload and GitHub release. Use when the user asks to release or publish a version; start it only on that request, never on your own initiative.
 argument-hint: VERSION
 ---
 
