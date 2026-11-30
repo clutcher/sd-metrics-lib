@@ -12,8 +12,8 @@ thread_pool = ThreadPoolExecutor(max_workers=20, thread_name_prefix="test-fetch"
 def azure_search_more_than_limit_example(wit_client):
     def create_task_provider(client):
         qb = AzureSearchQueryBuilder(
-            projects=['Empower'],
-            teams=['Empower\\Flow'],
+            projects=['YourProject'],
+            teams=['YourProject\\YourTeam'],
             order_by='[System.ChangedDate] DESC'
         )
         return AzureTaskProvider(client, additional_fields=AzureTaskProvider.DEFAULT_FIELDS,

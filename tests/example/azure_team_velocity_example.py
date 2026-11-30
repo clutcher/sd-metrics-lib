@@ -14,10 +14,10 @@ from sd_metrics_lib.sources.azure.worklog import AzureTaskTotalSpentTimeExtracto
 def team_velocity_integration_test(wit_client):
     def create_task_provider(client):
         query_builder = AzureSearchQueryBuilder(
-            projects=['Empower'],
+            projects=['YourProject'],
             statuses=['Closed', 'Done', 'Resolved'],
             task_types=['User Story', 'Bug'],
-            teams=['Empower\\Flow'],
+            teams=['YourProject\\YourTeam'],
             resolution_dates=(datetime.datetime(2025, 8, 1), None),
             order_by='[System.ChangedDate] DESC'
         )

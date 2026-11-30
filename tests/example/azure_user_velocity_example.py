@@ -17,10 +17,10 @@ thread_pool = ThreadPoolExecutor(max_workers=20, thread_name_prefix="test-fetch"
 def user_velocity_integration_test(wit_client):
     def create_task_provider(client):
         qb = AzureSearchQueryBuilder(
-            projects=['Empower'],
+            projects=['YourProject'],
             statuses=['Closed', 'Done', 'Resolved'],
             task_types=['User Story', 'Bug'],
-            teams=['Empower\\Flow'],
+            teams=['YourProject\\YourTeam'],
             resolution_dates=(datetime.datetime(2025, 8, 1), None),
             order_by='[System.ChangedDate] DESC'
         )
