@@ -381,6 +381,13 @@ Maintained by [Igor Zarvanskyi](https://clutcher.dev), author of [Laminar Softwa
 
 ## Version history
 
+### 7.2.0
+
++ (Breaking) JiraResolutionTimeTaskTotalSpentTimeExtractor and AzureTaskTotalSpentTimeExtractor measure business time from creation to resolution through a WorkTimeExtractor (default SIMPLE_WORKTIME_EXTRACTOR, weekends excluded) instead of calendar time, so team velocity based on them rises; a task with no business time, such as one resolved within 15 minutes or on a weekend, now gets zero time and is left out of team velocity.
++ (Bug Fix) UserVelocityCalculator and GeneralizedTeamVelocityCalculator convert worklogs in days, weeks or months with the TimePolicy passed to calculate(), so Duration.of(1, TimeUnit.DAY) counts as 1 business day instead of 3; worklogs in seconds or hours give the same results as before.
++ (Bug Fix) ProportionalStoryPointCalculator converts times in different units before comparing them, and takes an optional time_policy.
++ (Docs) Complete the API reference and use CachingTaskProvider in the Azure example.
+
 ### 7.1.1
 
 + (Bug Fix) Require Python 3.10, because the library uses `X | None` type hints that fail at import on Python 3.9.
