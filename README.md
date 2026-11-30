@@ -80,11 +80,12 @@ This library separates metric calculation from data sourcing. Calculators operat
 - Module: `sd_metrics_lib.utils.time`
     - Constants: `SECONDS_IN_HOUR`, `WORKING_HOURS_PER_DAY`, `WORKING_DAYS_PER_WEEK`, `WORKING_WEEKS_IN_MONTH`, `WEEKDAY_FRIDAY`
     - Classes: `TimeUnit`, `TimePolicy` (with presets `TimePolicy.ALL_HOURS`, `TimePolicy.BUSINESS_HOURS`), `Duration`
-        - Key methods: zero(), of(), datetime_difference(), to_seconds(), convert(), is_zero(), add()/sub() and operators +/-, sum(iterable), scalar * and /.
+        - Key methods: zero(), of(), difference(), datetime_difference(), to_seconds(), convert(), is_zero(), add()/sub() and operators +/-, sum(iterable), scalar * and /.
     - Prefer `TimePolicy.convert()` or `Duration.convert()` over manual seconds math.
 - Module: `sd_metrics_lib.utils.worktime`
     - `WorkTimeExtractor` (abstract)
     - `SimpleWorkTimeExtractor`: Computes working Duration between two datetimes with business-day heuristics.
+    - `SIMPLE_WORKTIME_EXTRACTOR`: Shared `SimpleWorkTimeExtractor` instance, the default of the status-change worklog extractors.
     - `BoundarySimpleWorkTimeExtractor`: Like `SimpleWorkTimeExtractor` but clamps to [start, end] boundaries.
 - Module: `sd_metrics_lib.utils.cache`
     - `CacheProtocol` (Protocol), `DictProtocol` (Protocol)
@@ -105,7 +106,7 @@ Use the physical modules directly (no export shims):
     - `from sd_metrics_lib.utils.enums import HealthStatus, SeniorityLevel`
     - `from sd_metrics_lib.utils.storypoints import TShirtMapping`
     - `from sd_metrics_lib.utils.time import SECONDS_IN_HOUR, WORKING_HOURS_PER_DAY, WORKING_DAYS_PER_WEEK, WORKING_WEEKS_IN_MONTH, WEEKDAY_FRIDAY, TimeUnit, TimePolicy, Duration`
-    - `from sd_metrics_lib.utils.worktime import WorkTimeExtractor, SimpleWorkTimeExtractor, BoundarySimpleWorkTimeExtractor`
+    - `from sd_metrics_lib.utils.worktime import WorkTimeExtractor, SimpleWorkTimeExtractor, BoundarySimpleWorkTimeExtractor, SIMPLE_WORKTIME_EXTRACTOR`
     - `from sd_metrics_lib.utils.generators import TimeRangeGenerator`
     - `from sd_metrics_lib.utils.cache import CacheKeyBuilder, CacheProtocol, DictToCacheProtocolAdapter, SupersetResolver, DictProtocol`
 - Sources (providers):
@@ -220,20 +221,21 @@ This example uses Azure DevOps WIQL to fetch closed items and derives time spent
 It also demonstrates enabling concurrency with a thread pool and caching results with a TTL cache.
 
 ```python
-# from cachetools import TTLCache  # optional, for caching examples
 from concurrent.futures import ThreadPoolExecutor
 
 from azure.devops.connection import Connection
+from cachetools import TTLCache  # pip install cachetools
 from msrest.authentication import BasicAuthentication
 
 from sd_metrics_lib.calculators.velocity import UserVelocityCalculator
 from sd_metrics_lib.sources.azure.story_points import AzureStoryPointExtractor
 from sd_metrics_lib.sources.azure.tasks import AzureTaskProvider
 from sd_metrics_lib.sources.azure.worklog import AzureStatusChangeWorklogExtractor
+from sd_metrics_lib.sources.tasks import CachingTaskProvider
 from sd_metrics_lib.utils.time import TimeUnit
 
 # Optional thread pool for faster fetching
-jira_fetch_executor = ThreadPoolExecutor(max_workers=20, thread_name_prefix="azure-fetch")
+azure_fetch_executor = ThreadPoolExecutor(max_workers=20, thread_name_prefix="azure-fetch")
 
 ORGANIZATION_URL = 'https://dev.azure.com/your_org'
 PERSONAL_ACCESS_TOKEN = 'your_pat'
@@ -250,11 +252,12 @@ wiql = """
          AND [System.State] IN ('Closed', 'Done', 'Resolved')
          AND [System.WorkItemType] IN ('User Story', 'Bug')
          AND [Microsoft.VSTS.Common.ClosedDate] >= '2025-08-01'
-       ORDER BY [System.ChangedDate] DESC \
+       ORDER BY [System.ChangedDate] DESC
        """
 
-# Use thread pool
-task_provider = AzureTaskProvider(wit_client, query=wiql, thread_pool_executor=jira_fetch_executor)
+# Use thread pool, and keep fetched work items for 10 minutes so repeated runs skip Azure DevOps
+azure_task_provider = AzureTaskProvider(wit_client, query=wiql, thread_pool_executor=azure_fetch_executor)
+task_provider = CachingTaskProvider(azure_task_provider, cache=TTLCache(maxsize=100, ttl=600))
 
 story_point_extractor = AzureStoryPointExtractor(default_story_points_value=1)
 worklog_extractor = AzureStatusChangeWorklogExtractor(transition_statuses=['In Progress'])
